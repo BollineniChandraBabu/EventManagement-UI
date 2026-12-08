@@ -93,12 +93,12 @@
   box-shadow: var(--card-shadow-hover);
   padding: 0.6rem;
   text-align: left;
-  animation: msf-pop 0.12s ease-out both;
+  animation: msf-fade 0.1s ease-out both;
 }
 
-@keyframes msf-pop {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes msf-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .msf-search,
@@ -224,6 +224,7 @@
 .msf-actions .btn { min-height: 32px; padding: 0.3rem 0.9rem !important; }
 
 @media (pointer: coarse), (max-width: 767px) {
+  .msf-panel { width: min(300px, calc(100vw - 24px)); }
   .msf--icon .msf-trigger--icon { min-height: 38px; min-width: 38px; }
   .msf-option { min-height: 42px; }
   .msf-actions .btn { min-height: 40px; }

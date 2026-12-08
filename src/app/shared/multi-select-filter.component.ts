@@ -140,20 +140,36 @@ export class MultiSelectFilterComponent implements OnDestroy {
       return;
     }
 
-    const originX = this.align === 'start' ? 'start' : 'end';
+    const rect = trigger.getBoundingClientRect();
+    const panelWidth = Math.min(300, window.innerWidth - 24);
+    const spaceLeft = rect.left;
+    const spaceRight = window.innerWidth - rect.right;
+
+    let originX: 'start' | 'end' = this.align;
+    if (this.align === 'start' && spaceRight < panelWidth && spaceLeft > spaceRight) {
+      originX = 'end';
+    } else if (this.align === 'end' && spaceLeft < panelWidth && spaceRight > spaceLeft) {
+      originX = 'start';
+    }
+    const fallbackX: 'start' | 'end' = originX === 'start' ? 'end' : 'start';
+
     const positionStrategy = this.overlay
       .position()
       .flexibleConnectedTo(trigger)
       .withPush(true)
-      .withViewportMargin(8)
+      .withLockedPosition(false)
+      .withViewportMargin(12)
       .withPositions([
         { originX, originY: 'bottom', overlayX: originX, overlayY: 'top', offsetY: 6 },
-        { originX, originY: 'top', overlayX: originX, overlayY: 'bottom', offsetY: -6 }
+        { originX, originY: 'top', overlayX: originX, overlayY: 'bottom', offsetY: -6 },
+        { originX: fallbackX, originY: 'bottom', overlayX: fallbackX, overlayY: 'top', offsetY: 6 },
+        { originX: fallbackX, originY: 'top', overlayX: fallbackX, overlayY: 'bottom', offsetY: -6 }
       ]);
 
     this.overlayRef = this.overlay.create({
       positionStrategy,
       scrollStrategy: this.overlay.scrollStrategies.reposition(),
+      panelClass: 'msf-overlay-pane',
       hasBackdrop: false
     });
     this.overlayRef.attach(new TemplatePortal(template, this.viewContainerRef));

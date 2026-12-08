@@ -631,8 +631,10 @@ export class ApiService {
       .pipe(map((response) => this.normalizePaged(this.unwrap(response), page, size)));
   }
 
-  getEmailStatusesFilterValues(): Observable<{ statuses?: string[]; emailTypes?: string[]; recipients?: string[] }> {
-    return this.http.get<ApiResponse<{ statuses?: string[]; emailTypes?: string[]; recipients?: string[] }>>(`${environment.apiUrl}/email/filter-values`).pipe(
+  getEmailStatusesFilterValues(emailType = ''): Observable<{ statuses?: string[]; emailTypes?: string[]; recipients?: string[] }> {
+    let params = new HttpParams();
+    if (emailType) params = params.set('emailTypes', emailType);
+    return this.http.get<ApiResponse<{ statuses?: string[]; emailTypes?: string[]; recipients?: string[] }>>(`${environment.apiUrl}/email/filter-values`, { params }).pipe(
       map((response) => this.unwrap(response))
     );
   }

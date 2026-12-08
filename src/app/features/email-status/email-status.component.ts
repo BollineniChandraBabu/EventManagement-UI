@@ -70,11 +70,12 @@ export class EmailStatusComponent implements OnDestroy {
   }
 
   loadFilterValues(): void {
-    this.api.getEmailStatusesFilterValues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.getEmailStatusesFilterValues(this.emailTypeFilter).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (res.statuses?.length) this.statusOptions = res.statuses.map((status) => ({ value: status, label: status }));
         if (res.recipients?.length) {
-          this.recipientOptions = res.recipients.map((email) => ({ value: email, label: email }));
+          const current = this.recipientOptions.map((option) => option.value);
+          this.recipientOptions = this.normalizeRecipients([...current, ...res.recipients]);
         }
       },
       error: () => {}
@@ -83,14 +84,22 @@ export class EmailStatusComponent implements OnDestroy {
 
   /** Backends that do not expose a recipient catalog still get a useful filter from loaded rows. */
   private rememberRecipients(items: EmailStatus[]): void {
-    const known = new Set(this.recipientOptions.map((option) => option.value));
-    const added = items
-      .map((item) => item.toEmail)
-      .filter((email): email is string => Boolean(email) && !known.has(email));
-    if (added.length) {
-      this.recipientOptions = [...this.recipientOptions, ...added.map((email) => ({ value: email, label: email }))]
-        .sort((a, b) => a.label.localeCompare(b.label));
+    const values = [...this.recipientOptions.map((option) => option.value), ...items.map((item) => item.toEmail ?? '')];
+    this.recipientOptions = this.normalizeRecipients(values);
+  }
+
+  /** Email addresses are case-insensitive, so trim and collapse duplicates before rendering. */
+  private normalizeRecipients(emails: string[]): MultiSelectOption[] {
+    const seen = new Set<string>();
+    const options: MultiSelectOption[] = [];
+    for (const raw of emails) {
+      const email = raw.trim();
+      const key = email.toLowerCase();
+      if (!email || seen.has(key)) continue;
+      seen.add(key);
+      options.push({ value: email, label: email });
     }
+    return options.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
   }
 
   get displayPage(): number {

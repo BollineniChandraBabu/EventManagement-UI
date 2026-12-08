@@ -38,6 +38,15 @@ describe('MultiSelectFilterComponent', () => {
     expect(document.querySelector('.msf-panel')).toBeNull();
   });
 
+  it('uses the fixed CDK overlay container so the panel is positioned against the viewport', () => {
+    component.toggleOpen();
+    fixture.detectChanges();
+
+    const container = document.querySelector('.cdk-overlay-container') as HTMLElement;
+    expect(container).not.toBeNull();
+    expect(getComputedStyle(container).position).toBe('fixed');
+  });
+
   it('renders only the funnel icon in table-header mode', () => {
     fixture.componentRef.setInput('iconOnly', true);
     fixture.detectChanges();
