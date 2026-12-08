@@ -3,11 +3,13 @@ import { Component, DestroyRef, HostListener, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { Subject, catchError, of, switchMap, tap } from 'rxjs';
+import { Subject, catchError, finalize, of, switchMap, tap } from 'rxjs';
 import { LoginLocationChartPoint } from '../../core/models/api.models';
 import { SensitiveEmailPipe } from '../../core/pipes/sensitive-email.pipe';
 import { ApiService } from '../../core/services/api.service';
-import { SensitiveDataService } from '../../core/services/sensitive-data.service';
+import { ExportService } from '../../core/services/export.service';
+import { ToastService } from '../../core/services/toast.service';
+import { apiErrorMessage } from '../../core/utils/api-error';
 import { SensitiveInfoToggleComponent } from '../../shared/sensitive-info-toggle.component';
 import { MultiSelectFilterComponent, MultiSelectOption } from '../../shared/multi-select-filter.component';
 import {
@@ -26,7 +28,6 @@ import {
   sortPoints,
   summarizeUsers,
   timeAgo,
-  toCsv,
   topLocations,
   usersWithMultipleLocations
 } from './login-locations.utils';
@@ -46,7 +47,9 @@ export class LoginLocationsComponent {
   private readonly api = inject(ApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly sanitizer = inject(DomSanitizer);
-  private readonly sensitive = inject(SensitiveDataService);
+  private readonly exports = inject(ExportService);
+  private readonly toast = inject(ToastService);
+  exporting = false;
 
   readonly maxDate = this.toDateInputValue(new Date());
   startDate = this.toDateInputValue(this.daysAgo(6));
@@ -258,24 +261,35 @@ export class LoginLocationsComponent {
   // ------------------------------------------------------------------ export
 
   exportCsv(): void {
-    const header = ['User', 'Email', 'Logged in at', 'Location', 'IP address', 'Latitude', 'Longitude'];
-    const rows = this.filtered.map((point) => [
-      point.userName,
-      this.sensitive.maskEmail(point.email), // exports exactly what is visible on screen
-      point.loggedInAt,
-      this.location(point),
-      point.ipAddress,
-      point.latitude,
-      point.longitude
-    ]);
-    // BOM so Excel reads the file as UTF-8
-    const blob = new Blob(['\uFEFF', toCsv(header, rows)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `login-locations_${this.startDate}_to_${this.endDate}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    if (this.exporting) {
+      return;
+    }
+    this.exporting = true;
+    this.exports
+      .run(
+        {
+          reportType: 'LOGIN_LOCATIONS',
+          format: 'csv',
+          startDate: this.startDate,
+          endDate: this.endDate,
+          search: this.filters.search,
+          userIds: this.selectedUserIds.map((id) => Number(id))
+        },
+        `login-locations_${this.startDate}_to_${this.endDate}.csv`
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => (this.exporting = false)))
+      .subscribe({
+        next: (outcome) => {
+          if (outcome.kind === 'downloaded') {
+            this.toast.success('Login locations report downloaded.');
+          } else if (outcome.delayed) {
+            this.toast.info('The report is taking more than 30 seconds. We will email it to you once it is ready.', 9000);
+          } else {
+            this.toast.success('The report was sent to your email.');
+          }
+        },
+        error: (error) => this.toast.error(apiErrorMessage(error, 'The login locations report could not be generated.'))
+      });
   }
 
   // ------------------------------------------------------------------ template helpers

@@ -23,18 +23,19 @@
     <button type="button" class="fw-kpi" [class.fw-kpi--danger]="summary.failed > 0" [class.is-active]="status === 'FAILED'" (click)="setStatus('FAILED')"><span class="fw-kpi-value">{{ summary.failed }}</span><span class="fw-kpi-label">Failed</span></button>
   </div>
 
-  <!-- Filters -->
+  <!-- Search + mobile filters. On desktop each filter lives in its column header. -->
   <section class="card fw-filters">
     <label class="fw-search">
       <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
       <input class="form-control" type="search" placeholder="Search festival, person or note" [ngModel]="search" (ngModelChange)="onSearchInput($event)" aria-label="Search festival wishes" />
     </label>
-    <div class="fw-tabs" role="group" aria-label="Status">
-      <button *ngFor="let tab of statusTabs" type="button" class="btn" [class.btn-primary]="status === tab.id" [class.btn-outline-secondary]="status !== tab.id" [attr.aria-pressed]="status === tab.id" (click)="setStatus(tab.id)">{{ tab.label }}</button>
-    </div>
-    <div class="fw-sort-row">
-      <app-multi-select-filter label="Festival" searchPlaceholder="Search festivals…" [disabled]="loading" [options]="festivalOptions" [selected]="selectedFestivalIds" (applied)="onFestivalsChange($event)"></app-multi-select-filter>
-      <app-multi-select-filter label="Recipient" searchPlaceholder="Search recipients…" [disabled]="loading" [options]="filterUserOptions" [selected]="selectedFilterUserIds" (applied)="onFilterUsersChange($event)"></app-multi-select-filter>
+    <button class="btn btn-sm btn-outline-secondary fw-clear-filters" type="button" *ngIf="hasFilters" (click)="clearFilters()">
+      <i class="fa-solid fa-xmark me-1"></i>Clear filters
+    </button>
+    <div class="fw-mobile-filters d-md-none" role="group" aria-label="Filters">
+      <app-multi-select-filter [iconOnly]="true" label="Festival" searchPlaceholder="Search festivals…" align="start" [disabled]="loading" [options]="festivalOptions" [selected]="selectedFestivalIds" (applied)="onFestivalsChange($event)"></app-multi-select-filter>
+      <app-multi-select-filter [iconOnly]="true" label="Recipient" searchPlaceholder="Search recipients…" [disabled]="loading" [options]="filterUserOptions" [selected]="selectedFilterUserIds" (applied)="onFilterUsersChange($event)"></app-multi-select-filter>
+      <app-multi-select-filter [iconOnly]="true" label="Status" searchPlaceholder="Search statuses…" [disabled]="loading" [options]="statusOptions" [selected]="selectedStatuses" (applied)="onStatusesChange($event)"></app-multi-select-filter>
       <select class="form-select fw-sort" [ngModel]="sortId" (ngModelChange)="onSortChange($event)" aria-label="Sort"><option *ngFor="let option of sortOptions" [value]="option.id">{{ option.label }}</option></select>
     </div>
   </section>
@@ -63,7 +64,43 @@
     <!-- Desktop / tablet -->
     <div class="table-responsive d-none d-md-block">
       <table class="table fw-table">
-        <thead><tr><th class="select-col"><input class="form-check-input" type="checkbox" [checked]="allSelected" (change)="toggleAll()" [disabled]="loading" aria-label="Select all mappings on this page" /></th><th>Festival</th><th>Recipient</th><th>Status</th><th>Last sent</th><th class="text-center">Active</th><th class="text-end">Actions</th></tr></thead>
+        <thead>
+          <tr>
+            <th class="select-col"><input class="form-check-input" type="checkbox" [checked]="allSelected" (change)="toggleAll()" [disabled]="loading" aria-label="Select all mappings on this page" /></th>
+            <th>
+              <div class="th-row">
+                <button class="sort-header" type="button" (click)="onSortChange('festival')" [disabled]="loading">
+                  Festival
+                  <i *ngIf="sortId === 'festival'" class="fa-solid" [class.fa-arrow-up]="sortDirection('festival') === 'asc'" [class.fa-arrow-down]="sortDirection('festival') === 'desc'"></i>
+                </button>
+                <app-multi-select-filter [iconOnly]="true" label="Festival" searchPlaceholder="Search festivals…" align="start" [disabled]="loading" [options]="festivalOptions" [selected]="selectedFestivalIds" (applied)="onFestivalsChange($event)"></app-multi-select-filter>
+              </div>
+            </th>
+            <th>
+              <div class="th-row">
+                <button class="sort-header" type="button" (click)="onSortChange('recipient')" [disabled]="loading">
+                  Recipient
+                  <i *ngIf="sortId === 'recipient'" class="fa-solid" [class.fa-arrow-up]="sortDirection('recipient') === 'asc'" [class.fa-arrow-down]="sortDirection('recipient') === 'desc'"></i>
+                </button>
+                <app-multi-select-filter [iconOnly]="true" label="Recipient" searchPlaceholder="Search recipients…" [disabled]="loading" [options]="filterUserOptions" [selected]="selectedFilterUserIds" (applied)="onFilterUsersChange($event)"></app-multi-select-filter>
+              </div>
+            </th>
+            <th>
+              <div class="th-row">
+                <span>Status</span>
+                <app-multi-select-filter [iconOnly]="true" label="Status" searchPlaceholder="Search statuses…" [disabled]="loading" [options]="statusOptions" [selected]="selectedStatuses" (applied)="onStatusesChange($event)"></app-multi-select-filter>
+              </div>
+            </th>
+            <th>
+              <button class="sort-header" type="button" (click)="onSortChange('lastSent')" [disabled]="loading">
+                Last sent
+                <i *ngIf="sortId === 'lastSent'" class="fa-solid" [class.fa-arrow-up]="sortDirection('lastSent') === 'asc'" [class.fa-arrow-down]="sortDirection('lastSent') === 'desc'"></i>
+              </button>
+            </th>
+            <th class="text-center">Active</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
         <tbody>
           <tr *ngFor="let mapping of mappings; trackBy: trackById" [class.is-failed]="statusOf(mapping) === 'failed'">
             <td class="select-col">

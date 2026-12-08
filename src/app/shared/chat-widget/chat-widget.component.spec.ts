@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ChatConversation, ChatUser } from '../../core/models/chat.models';
+import { ChatConversation, ChatMessage, ChatUser } from '../../core/models/chat.models';
 import { ChatWidgetComponent } from './chat-widget.component';
 
 describe('ChatWidgetComponent circle gate', () => {
@@ -115,5 +115,29 @@ describe('ChatWidgetComponent circle gate', () => {
     component.activeConversation = conversation({ otherUserId: 2, otherUserActive: false });
     expect(component.isChatLocked).toBeTrue();
     expect(component.chatLockedReason).toContain('disabled');
+  });
+
+  it('quotes the replied-to message text instead of its id', () => {
+    const message = (overrides: Partial<ChatMessage>): ChatMessage => ({
+      messageId: 1,
+      conversationId: 1,
+      senderId: 2,
+      receiverId: 1,
+      messageText: null,
+      attachmentKey: null,
+      attachmentFileName: null,
+      attachmentContentType: null,
+      sentAt: '2026-01-01T10:00:00Z',
+      seenAt: null,
+      mine: false,
+      ...overrides,
+    });
+    component.messages = [message({ messageId: 10, messageText: 'Original text' })];
+
+    (component as unknown as { mergeIncomingMessage: (m: ChatMessage) => void }).mergeIncomingMessage(
+      message({ messageId: 11, messageText: 'My reply', replyToMessageId: 10, mine: true })
+    );
+
+    expect(component.replyPreview(component.messages[1])).toBe('Original text');
   });
 });

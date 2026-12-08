@@ -77,4 +77,17 @@ describe('ApiService directory search', () => {
     expect(req.request.params.has('emailType')).toBeFalse();
     req.flush({ data: { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0, hasNext: false, hasPrevious: false } });
   });
+
+  it('scopes OTP emails with emailTypes and combines status and recipient filters', () => {
+    service.emailStatuses(0, 10, '', 'OTP', 'id', 'desc', ['SENT'], ['a@example.com']).subscribe();
+
+    const req = httpMock.expectOne(
+      (r) => r.url === `${environment.apiUrl}/emails/status`
+    );
+    expect(req.request.params.getAll('emailTypes')).toEqual(['OTP']);
+    expect(req.request.params.getAll('statuses')).toEqual(['SENT']);
+    expect(req.request.params.getAll('recipients')).toEqual(['a@example.com']);
+    expect(req.request.params.has('emailType')).toBeFalse();
+    req.flush({ data: { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0, hasNext: false, hasPrevious: false } });
+  });
 });

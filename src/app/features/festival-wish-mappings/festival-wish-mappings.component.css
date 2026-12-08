@@ -23,6 +23,10 @@ button.fw-kpi:focus-visible { outline: 3px solid var(--c-primary-ring); outline-
 .fw-sort { width: auto; height: 38px; }
 .fw-sort-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .fw-size { width: auto; }
+.fw-clear-filters { flex: 0 0 auto; min-height: 38px; }
+.fw-mobile-filters { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; width: 100%; }
+.fw-mobile-filters .fw-sort { flex: 1 1 160px; }
+.fw-table .th-row { gap: 0.3rem; }
 
 /* Clickable wish image thumbnail (opens a lightbox) */
 .fw-thumb { padding: 0; border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface-alt); cursor: zoom-in; line-height: 0; flex: 0 0 auto; }
@@ -124,6 +128,8 @@ button.fw-kpi:focus-visible { outline: 3px solid var(--c-primary-ring); outline-
   .fw-tabs .btn { flex: 1; min-height: 42px; justify-content: center; padding-inline: 0.3rem; }
   .fw-filters .form-control, .fw-filters .form-select { min-height: 42px; }
   .fw-sort { width: 100%; min-height: 42px; }
+  .fw-clear-filters { width: 100%; justify-content: center; }
+  .fw-mobile-filters { gap: 0.6rem; }
 }
 
 @media (max-width: 575px) {

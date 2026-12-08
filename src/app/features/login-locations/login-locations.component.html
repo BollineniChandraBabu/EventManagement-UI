@@ -17,8 +17,8 @@
     </div>
     <div class="ll-actions">
       <app-sensitive-info-toggle />
-      <button class="btn btn-outline-secondary" type="button" (click)="exportCsv()" [disabled]="!filtered.length" title="Download the filtered list as CSV">
-        <i class="fa-solid fa-file-csv me-1"></i><span class="d-none d-sm-inline">Export CSV</span>
+      <button class="btn btn-outline-secondary" type="button" (click)="exportCsv()" [disabled]="exporting || !filtered.length" title="Generate and download the filtered list as CSV">
+        <i class="fa-solid me-1" [class.fa-file-csv]="!exporting" [class.fa-spinner]="exporting" [class.fa-spin]="exporting"></i><span class="d-none d-sm-inline">{{ exporting ? 'Preparing…' : 'Export CSV' }}</span>
       </button>
       <button class="btn btn-outline-secondary" type="button" (click)="reload()" [disabled]="loading" aria-label="Refresh login locations">
         <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loading"></i>

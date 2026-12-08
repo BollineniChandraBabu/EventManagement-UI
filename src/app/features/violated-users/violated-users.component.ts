@@ -3,7 +3,7 @@ import { Component, DestroyRef, HostListener, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, finalize, of, switchMap, tap } from 'rxjs';
 import {
   ViolatedUserEmailSummary,
   ViolatedUserInfo,
@@ -13,8 +13,10 @@ import {
 } from '../../core/models/api.models';
 import { SensitiveEmailPipe } from '../../core/pipes/sensitive-email.pipe';
 import { ApiService } from '../../core/services/api.service';
+import { ExportService } from '../../core/services/export.service';
 import { SensitiveDataService } from '../../core/services/sensitive-data.service';
-import { toCsv } from '../../core/utils/csv';
+import { ToastService } from '../../core/services/toast.service';
+import { apiErrorMessage } from '../../core/utils/api-error';
 import { SensitiveInfoToggleComponent } from '../../shared/sensitive-info-toggle.component';
 import {
   ChartBar,
@@ -46,6 +48,9 @@ export class ViolatedUsersComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly sensitive = inject(SensitiveDataService);
+  private readonly exports = inject(ExportService);
+  private readonly toast = inject(ToastService);
+  exporting = false;
 
   readonly now = new Date();
   readonly maxDate = toDateInputValue(this.now);
@@ -253,24 +258,36 @@ export class ViolatedUsersComponent {
 
   // ------------------------------------------------------------------ export
 
-  /** Exports the rows on screen exactly as shown (emails and passwords stay masked while hidden). */
+  /** The backend builds the whole filtered report and applies the same masking rules. */
   exportCsv(): void {
-    const header = ['Email', 'Attempted password', 'Attempted at', 'IP address', 'Location', 'ISP', 'Flags'];
-    const rows = this.users.map((user) => [
-      this.sensitive.maskEmail(user.email),
-      this.sensitive.mask(user.password),
-      user.loggedInAt,
-      user.ipAddress,
-      this.locationOf(user),
-      user.ipInfo?.isp,
-      this.riskOf(user).join('; ')
-    ]);
-    const blob = new Blob(['\uFEFF', toCsv(header, rows)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `failed-logins_${this.startDate}_to_${this.endDate}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    if (this.exporting) {
+      return;
+    }
+    this.exporting = true;
+    this.exports
+      .run(
+        {
+          reportType: 'FAILED_LOGINS',
+          format: 'csv',
+          startDate: this.startDate,
+          endDate: this.endDate,
+          search: this.search,
+          includeIpInfo: this.includeIpInfo
+        },
+        `failed-logins_${this.startDate}_to_${this.endDate}.csv`
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => (this.exporting = false)))
+      .subscribe({
+        next: (outcome) => {
+          if (outcome.kind === 'downloaded') {
+            this.toast.success('Failed logins report downloaded.');
+          } else if (outcome.delayed) {
+            this.toast.info('The report is taking more than 30 seconds. We will email it to you once it is ready.', 9000);
+          } else {
+            this.toast.success('The report was sent to your email.');
+          }
+        },
+        error: (error) => this.toast.error(apiErrorMessage(error, 'The failed logins report could not be generated.'))
+      });
   }
 }

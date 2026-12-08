@@ -515,7 +515,14 @@ export class ChatWidgetComponent {
     this.chat.editMessage(message.messageId, next)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((updated) => {
-          this.messages = this.messages.map((m) => m.messageId === updated.messageId ? updated : m);
+          this.messages = this.messages.map((m) => {
+            if (m.messageId === updated.messageId) {
+              return updated;
+            }
+            return m.replyToMessageId === updated.messageId
+              ? { ...m, replyMessageText: this.previewTextOf(updated) }
+              : m;
+          });
           this.reloadConversationsOnly();
           this.cancelEdit();
         });
@@ -1176,7 +1183,15 @@ export class ChatWidgetComponent {
     this.chat.conversationMessages(otherUserId)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((res) => {
-          this.messages = [...res.items].reverse();
+          const items = [...res.items].reverse();
+          const byId = new Map(items.map((item) => [item.messageId, item]));
+          this.messages = items.map((item) => {
+            if (!item.replyToMessageId || item.replyMessageText) {
+              return item;
+            }
+            const source = byId.get(item.replyToMessageId);
+            return source ? { ...item, replyMessageText: this.previewTextOf(source) } : item;
+          });
           this.selection.retainOnly(this.selectableMessageIds);
           this.loadReactionsForMessages(this.messages);
           this.markConversationRead(otherUserId);
@@ -1198,14 +1213,50 @@ export class ChatWidgetComponent {
   }
 
   private mergeIncomingMessage(message: ChatMessage): void {
-    const idx = this.messages.findIndex(m => m.messageId === message.messageId);
+    const resolved = this.withReplyPreview(message);
+    const idx = this.messages.findIndex(m => m.messageId === resolved.messageId);
     if (idx >= 0) {
       const updated = [...this.messages];
-      updated[idx] = message;
+      updated[idx] = resolved;
       this.messages = updated;
     } else {
-      this.messages = [...this.messages, message];
+      this.messages = [...this.messages, resolved];
     }
+  }
+
+  /**
+   * The send endpoint returns the new message before it knows the quoted text. Resolve it from the
+   * message already in the thread so the reply shows the original text immediately, not its id.
+   */
+  private withReplyPreview(message: ChatMessage): ChatMessage {
+    if (!message.replyToMessageId || message.replyMessageText) {
+      return message;
+    }
+    const source = this.messages.find((item) => item.messageId === message.replyToMessageId);
+    return source ? { ...message, replyMessageText: this.previewTextOf(source) } : message;
+  }
+
+  private previewTextOf(message: ChatMessage): string {
+    const text = (message.messageText ?? '').trim();
+    if (text) {
+      return text;
+    }
+    if (message.attachmentFileName) {
+      return `📎 ${message.attachmentFileName}`;
+    }
+    return message.reactionEmoji || 'Message';
+  }
+
+  /** Text shown in a quoted reply, falling back to the loaded source message. */
+  replyPreview(message: ChatMessage): string {
+    const quoted = (message.replyMessageText ?? '').trim();
+    if (quoted) {
+      return quoted;
+    }
+    const source = message.replyToMessageId
+      ? this.messages.find((item) => item.messageId === message.replyToMessageId)
+      : undefined;
+    return source ? this.previewTextOf(source) : 'Message';
   }
 
   private upsertConversationFromMessage(message: ChatMessage): void {

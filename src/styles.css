@@ -3,6 +3,9 @@
    ═══════════════════════════════════════════════════════════ */
 
 /* ─── Design Tokens ──────────────────────────────────────── */
+/* CDK overlay layer: above the fixed nav/chat launcher, below app modals. */
+.cdk-overlay-container { z-index: 1250; }
+
 :root {
   /* Brand & Primary */
   --c-primary:        #2563eb;

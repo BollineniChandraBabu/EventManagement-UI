@@ -474,3 +474,26 @@ export interface DeliveryOpsRunResult {
   dryRun: boolean;
   report: string;
 }
+
+export type ReportExportType = 'LOGIN_LOCATIONS' | 'FAILED_LOGINS';
+
+export interface ReportExportRequest {
+  reportType: ReportExportType;
+  format: 'csv';
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+  userIds?: number[];
+  includeIpInfo?: boolean;
+  /** Ask the backend to email the finished file when generation takes too long. */
+  emailOnDelay?: boolean;
+}
+
+export type ReportExportStatus = 'PENDING' | 'RUNNING' | 'READY' | 'EMAILED' | 'FAILED';
+
+export interface ReportExportJob {
+  jobId: string;
+  status: ReportExportStatus;
+  fileName?: string | null;
+  message?: string | null;
+}

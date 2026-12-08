@@ -45,6 +45,8 @@ import {
   AgentStatus,
   CopilotAnswer,
   DeliveryOpsRunResult,
+  ReportExportJob,
+  ReportExportRequest,
   ThemeStyle,
   ThemePreference
 } from '../models/api.models';
@@ -111,6 +113,21 @@ export class ApiService {
       .pipe(map((response) => this.unwrap(response)));
   }
 
+
+  /** Starts a server-side report build; the file never comes from the browser's data. */
+  requestReportExport(payload: ReportExportRequest): Observable<ReportExportJob> {
+    return this.http.post<ApiResponse<ReportExportJob> | ReportExportJob>(`${environment.apiUrl}/reports/export`, payload)
+      .pipe(map((response) => this.unwrap(response)));
+  }
+
+  reportExportStatus(jobId: string): Observable<ReportExportJob> {
+    return this.http.get<ApiResponse<ReportExportJob> | ReportExportJob>(`${environment.apiUrl}/reports/export/${jobId}`)
+      .pipe(map((response) => this.unwrap(response)));
+  }
+
+  downloadReportExport(jobId: string): Observable<Blob> {
+    return this.http.get(`${environment.apiUrl}/reports/export/${jobId}/download`, { responseType: 'blob' });
+  }
 
   getViolatedUsersDashboard(
     startDate: string,
@@ -590,6 +607,11 @@ export class ApiService {
     return this.http.get(`${environment.apiUrl}/emails/status/${id}/image`, { responseType: 'blob' });
   }
 
+  /**
+   * Every email-status screen goes through the generic endpoint with an `emailTypes` scope.
+   * The type-specific paths ignore the other filters, which used to let a status filter pull in
+   * unrelated emails.
+   */
   emailStatuses(
     page = 0,
     size = 10,
@@ -598,46 +620,21 @@ export class ApiService {
     sortBy = 'id',
     sortDir: 'asc' | 'desc' = 'desc',
     statuses?: string[],
-    emailTypes?: string[]
+    recipients?: string[]
   ): Observable<PagedResponse<EmailStatus>> {
-    let url = `${environment.apiUrl}/emails/status`;
-    let filterType = emailType;
-    if (emailType === 'OTP') {
-      url += '/admin/otp';
-    } else if (emailType === 'FORGOT_PASSWORD') {
-      url += '/admin/forgot-password';
-    } else if (emailType === 'FESTIVAL_WISH') {
-      url += '/festival-wishes';
-    } else if (emailType === 'UNREAD_CHAT_MESSAGE') {
-      url += '/unread-chat-messages';
-    } else if (emailType === 'CIRCLE_REQUEST') {
-      // No dedicated path; the generic endpoint filters by the emailTypes list.
-      filterType = '';
-    }
     let params = this.pagedParams(page, size, searchKey, sortBy, sortDir);
-    if (filterType) params = params.set('emailType', filterType);
-    if (emailType === 'CIRCLE_REQUEST') params = params.append('emailTypes', 'CIRCLE_REQUEST');
-    if (statuses?.length) statuses.forEach(s => params = params.append('statuses', s));
-    if (emailTypes?.length) emailTypes.forEach(et => params = params.append('emailTypes', et));
+    if (emailType) params = params.append('emailTypes', emailType);
+    if (statuses?.length) statuses.forEach((status) => (params = params.append('statuses', status)));
+    if (recipients?.length) recipients.forEach((email) => (params = params.append('recipients', email)));
 
-    const requestWithEmailType = () => this.http.get<ApiResponse<PagedResponse<EmailStatus> | EmailStatus[]>>(url, { params });
-
-    const requestWithoutEmailType = () => this.http.get<ApiResponse<PagedResponse<EmailStatus> | EmailStatus[]>>(`${environment.apiUrl}/emails/status`, { params });
-
-    return requestWithEmailType().pipe(
-      catchError((error) => {
-        if (!emailType) {
-          return throwError(() => error);
-        }
-
-        return requestWithoutEmailType();
-      }),
-      map((response) => this.normalizePaged(this.unwrap(response), page, size))
-    );
+    return this.http.get<ApiResponse<PagedResponse<EmailStatus> | EmailStatus[]>>(`${environment.apiUrl}/emails/status`, { params })
+      .pipe(map((response) => this.normalizePaged(this.unwrap(response), page, size)));
   }
 
-  getEmailStatusesFilterValues(): Observable<{ statuses?: string[]; emailTypes?: string[] }> {
-    return this.http.get<ApiResponse<{ statuses?: string[]; emailTypes?: string[] }>>(`${environment.apiUrl}/email/filter-values`).pipe(
+  getEmailStatusesFilterValues(emailType = ''): Observable<{ statuses?: string[]; emailTypes?: string[]; recipients?: string[] }> {
+    let params = new HttpParams();
+    if (emailType) params = params.set('emailTypes', emailType);
+    return this.http.get<ApiResponse<{ statuses?: string[]; emailTypes?: string[]; recipients?: string[] }>>(`${environment.apiUrl}/email/filter-values`, { params }).pipe(
       map((response) => this.unwrap(response))
     );
   }

@@ -98,6 +98,37 @@ Repository notes for automated agents working on the EventManagement UI (Angular
   (`localStorage` keys `fw_calendar_view`, `fw_calendar_kinds`), and per-day `.ics` download,
   "Add to Google Calendar" and "copy day summary" in the day sheet / event dialog.
 
+## Shared filters and report exports
+
+- `MultiSelectFilterComponent` renders its panel in a CDK overlay attached to the document body,
+  positioned from the trigger. Keeping it out of the table is required: a `.card` has a
+  `backdrop-filter` and a hover `transform`, either of which becomes the containing block for a
+  fixed-position child, clipping the panel and making it jump while opening. Use
+  `[iconOnly]="true"` (not a bare `iconOnly` attribute) for the funnel-only table-header variant;
+  `align="start"` keeps a left-edge column's panel on screen.
+- Admin report exports (login locations, failed logins) go through `ExportService`: it starts a
+  backend job, polls it, and downloads the finished CSV. After 30 seconds it stops polling, shows a
+  notice, and the backend emails the report (`emailOnDelay: true`). The browser never builds the
+  CSV from page data. The backend serves `POST /api/reports/export`,
+  `GET /api/reports/export/{jobId}` and `GET /api/reports/export/{jobId}/download`.
+- Email-status screens share one component. Every route scopes the generic `GET /api/emails/status`
+  with an `emailTypes` query parameter; the old type-specific paths ignored status/recipient
+  filters. Recipient filtering uses repeated `recipients` parameters. There is intentionally no
+  email-type filter in the UI: it fetched unrelated emails. `GET /api/email/filter-values` returns
+  the recipient suggestions for that page's `emailTypes` scope; if that call fails, the UI falls
+  back to the recipients in loaded rows. Recipients are trimmed and deduplicated
+  case-insensitively before they reach the dropdown.
+
+## Filter dropdowns
+
+- `MultiSelectFilterComponent` renders its panel in a document-level CDK overlay so a table card
+  cannot clip it. `@angular/cdk/overlay-prebuilt.css` must stay in the `angular.json` styles list;
+  without it the overlay container is not `position: fixed`, so the panel renders at the end of the
+  page and appears to open off-screen.
+- The panel chooses the side of the trigger with more room and falls back to the opposite side, so
+  header icons near either viewport edge stay visible on mobile. Keep the panel animation
+  opacity-only; animating a transform makes the measured overlay jump while it opens.
+
 ## Offline handling
 
 - `ConnectivityService` decides whether the backend is reachable. It starts from `navigator.onLine`,

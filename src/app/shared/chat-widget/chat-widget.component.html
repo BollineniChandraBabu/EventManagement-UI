@@ -296,7 +296,7 @@
                                         *ngIf="message.replyToMessageId"
                                         (click)="jumpToMessage(message.replyToMessageId); $event.stopPropagation()">
                                     <i class="fa-solid fa-reply" style="font-size:10px;flex-shrink:0;"></i>
-                                    <span>{{ message.replyMessageText || ('Reply #' + message.replyToMessageId) }}</span>
+                                    <span>{{ replyPreview(message) }}</span>
                                 </button>
 
                                 <!-- Bubble -->
@@ -397,7 +397,7 @@
                         </div>
                         <div class="replying-pill" *ngIf="replyingToMessage">
                             <i class="fa-solid fa-reply" style="font-size:11px;flex-shrink:0;"></i>
-                            <span>{{ replyingToMessage.messageText || replyingToMessage.reactionEmoji || ('Msg #' + replyingToMessage.messageId) }}</span>
+                            <span>{{ replyPreview(replyingToMessage) }}</span>
                             <button type="button" (click)="cancelReply()"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                         <div class="selected-file-pill" *ngIf="selectedAttachment">
