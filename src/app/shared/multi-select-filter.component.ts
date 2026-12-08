@@ -1,5 +1,19 @@
+import { Overlay, OverlayModule, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, EventEmitter, HostListener, Input, Output, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnDestroy,
+  Output,
+  TemplateRef,
+  ViewChild,
+  ViewContainerRef,
+  inject
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 export interface MultiSelectOption {
@@ -19,12 +33,17 @@ export interface MultiSelectOption {
 @Component({
   selector: 'app-multi-select-filter',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, OverlayModule],
   templateUrl: './multi-select-filter.component.html',
   styleUrl: './multi-select-filter.component.css'
 })
-export class MultiSelectFilterComponent {
+export class MultiSelectFilterComponent implements OnDestroy {
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly overlay = inject(Overlay);
+  private readonly viewContainerRef = inject(ViewContainerRef);
+
+  @ViewChild('trigger') private trigger?: ElementRef<HTMLButtonElement>;
+  @ViewChild('panelTemplate') private panelTemplate?: TemplateRef<unknown>;
 
   @Input() label = 'Filter';
   @Input() icon = 'fa-solid fa-filter';
@@ -32,6 +51,10 @@ export class MultiSelectFilterComponent {
   @Input() searchable = true;
   @Input() disabled = false;
   @Input() emptyText = 'No options';
+  /** Table-header mode: renders only the funnel icon (label stays available to screen readers). */
+  @Input() iconOnly = false;
+  /** Which edge of the trigger the panel aligns to. */
+  @Input() align: 'start' | 'end' = 'end';
   /** Options shown above the checkbox list (e.g. Active / Inactive). */
   @Input() options: MultiSelectOption[] = [];
 
@@ -52,6 +75,7 @@ export class MultiSelectFilterComponent {
 
   private _selected: string[] = [];
   private draft = new Set<string>();
+  private overlayRef: OverlayRef | null = null;
 
   get filteredOptions(): MultiSelectOption[] {
     const term = this.search.trim().toLowerCase();
@@ -80,16 +104,59 @@ export class MultiSelectFilterComponent {
     if (this.disabled) {
       return;
     }
-    this.open = !this.open;
     if (this.open) {
-      this.search = '';
-      this.draft = new Set(this._selected);
+      this.close();
+      return;
     }
+    this.search = '';
+    this.draft = new Set(this._selected);
+    this.open = true;
+    this.attachPanel();
   }
 
   close(): void {
+    if (!this.open) {
+      return;
+    }
     this.open = false;
     this.search = '';
+    this.overlayRef?.dispose();
+    this.overlayRef = null;
+  }
+
+  ngOnDestroy(): void {
+    this.close();
+  }
+
+  /**
+   * The panel lives in a CDK overlay attached to the document body. Rendering it inside the
+   * trigger would let a card's `backdrop-filter`/hover transform become its containing block,
+   * which clipped the panel and made it jump while opening.
+   */
+  private attachPanel(): void {
+    const trigger = this.trigger?.nativeElement;
+    const template = this.panelTemplate;
+    if (!trigger || !template || this.overlayRef) {
+      return;
+    }
+
+    const originX = this.align === 'start' ? 'start' : 'end';
+    const positionStrategy = this.overlay
+      .position()
+      .flexibleConnectedTo(trigger)
+      .withPush(true)
+      .withViewportMargin(8)
+      .withPositions([
+        { originX, originY: 'bottom', overlayX: originX, overlayY: 'top', offsetY: 6 },
+        { originX, originY: 'top', overlayX: originX, overlayY: 'bottom', offsetY: -6 }
+      ]);
+
+    this.overlayRef = this.overlay.create({
+      positionStrategy,
+      scrollStrategy: this.overlay.scrollStrategies.reposition(),
+      hasBackdrop: false
+    });
+    this.overlayRef.attach(new TemplatePortal(template, this.viewContainerRef));
   }
 
   isChecked(value: string): boolean {
@@ -134,7 +201,8 @@ export class MultiSelectFilterComponent {
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    if (this.open && !this.host.nativeElement.contains(event.target as Node)) {
+    const target = event.target as Node;
+    if (this.open && !this.host.nativeElement.contains(target) && !this.overlayRef?.overlayElement.contains(target)) {
       this.close();
     }
   }

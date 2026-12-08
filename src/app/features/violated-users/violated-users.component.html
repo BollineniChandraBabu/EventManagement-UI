@@ -9,8 +9,8 @@
     </div>
     <div class="page-header-actions">
       <app-sensitive-info-toggle />
-      <button class="btn btn-outline-secondary" type="button" (click)="exportCsv()" [disabled]="!users.length" title="Download the rows on this page as CSV">
-        <i class="fa-solid fa-file-csv"></i><span class="d-none d-sm-inline ms-1">Export</span>
+      <button class="btn btn-outline-secondary" type="button" (click)="exportCsv()" [disabled]="exporting || !users.length" title="Generate and download the filtered report as CSV">
+        <i class="fa-solid" [class.fa-file-csv]="!exporting" [class.fa-spinner]="exporting" [class.fa-spin]="exporting"></i><span class="d-none d-sm-inline ms-1">{{ exporting ? 'Preparing…' : 'Export' }}</span>
       </button>
       <button class="btn btn-outline-secondary" type="button" (click)="load()" [disabled]="loading" aria-label="Refresh">
         <i class="fa-solid fa-arrows-rotate" [class.fa-spin]="loading"></i>

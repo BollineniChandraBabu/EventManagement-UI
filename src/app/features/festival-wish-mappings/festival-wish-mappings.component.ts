@@ -69,11 +69,10 @@ export class FestivalWishMappingsComponent {
   readonly noteMaxLength = MAX_NOTE_LENGTH;
   readonly wishesUrlMaxLength = WISHES_URL_MAX_LENGTH;
   readonly pageSizes = [10, 25, 50];
-  readonly statusTabs: Array<{ id: FestivalMappingStatus; label: string }> = [
-    { id: 'ALL', label: 'All' },
-    { id: 'ACTIVE', label: 'Active' },
-    { id: 'INACTIVE', label: 'Inactive' },
-    { id: 'FAILED', label: 'Failed' }
+  readonly statusOptions: MultiSelectOption[] = [
+    { value: 'ACTIVE', label: 'Active' },
+    { value: 'INACTIVE', label: 'Inactive' },
+    { value: 'FAILED', label: 'Failed' }
   ];
   readonly sortOptions: SortOption[] = [
     { id: 'newest', label: 'Newest first', sortBy: 'id', sortDir: 'desc' },
@@ -87,6 +86,7 @@ export class FestivalWishMappingsComponent {
   summary: FestivalWishMappingSummary | null = null;
   search = '';
   status: FestivalMappingStatus = 'ALL';
+  selectedStatuses: string[] = [];
   sortId = 'newest';
   size = 10;
   page = 0;
@@ -156,7 +156,8 @@ export class FestivalWishMappingsComponent {
               sort.sortDir,
               this.status,
               hasMulti ? this.selectedFestivalIds.map((id) => Number(id)) : undefined,
-              hasMulti ? this.selectedFilterUserIds.map((id) => Number(id)) : undefined
+              hasMulti ? this.selectedFilterUserIds.map((id) => Number(id)) : undefined,
+              this.selectedStatuses.length ? this.selectedStatuses : undefined
             )
             .pipe(catchError(() => of(null)));
         }),
@@ -245,12 +246,23 @@ export class FestivalWishMappingsComponent {
 
   setStatus(status: FestivalMappingStatus): void {
     this.status = status;
+    this.selectedStatuses = status === 'ALL' ? [] : [status];
+    this.load(0);
+  }
+
+  onStatusesChange(values: string[]): void {
+    this.selectedStatuses = values;
+    this.status = (values[0] as FestivalMappingStatus) ?? 'ALL';
     this.load(0);
   }
 
   onSortChange(id: string): void {
     this.sortId = id;
     this.load(0);
+  }
+
+  sortDirection(id: string): 'asc' | 'desc' | null {
+    return this.sortId === id ? (this.sortOptions.find((option) => option.id === id)?.sortDir ?? null) : null;
   }
 
   onPageSizeChange(size: number | string): void {
@@ -262,6 +274,7 @@ export class FestivalWishMappingsComponent {
     return (
       this.search.trim().length > 0 ||
       this.status !== 'ALL' ||
+      this.selectedStatuses.length > 0 ||
       this.selectedFestivalIds.length > 0 ||
       this.selectedFilterUserIds.length > 0
     );
@@ -270,6 +283,7 @@ export class FestivalWishMappingsComponent {
   clearFilters(): void {
     this.search = '';
     this.status = 'ALL';
+    this.selectedStatuses = [];
     this.selectedFestivalIds = [];
     this.selectedFilterUserIds = [];
     this.load(0);

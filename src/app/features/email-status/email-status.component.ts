@@ -40,9 +40,9 @@ export class EmailStatusComponent implements OnDestroy {
 
   filterText = '';
   selectedStatuses: string[] = [];
-  selectedEmailTypes: string[] = [];
+  selectedRecipients: string[] = [];
   statusOptions: MultiSelectOption[] = [];
-  emailTypeOptions: MultiSelectOption[] = [];
+  recipientOptions: MultiSelectOption[] = [];
   sortBy: 'id' | 'toEmail' | 'status' | 'sentAt' = 'id';
   sortDir: 'asc' | 'desc' = 'desc';
   page = 0;
@@ -73,10 +73,24 @@ export class EmailStatusComponent implements OnDestroy {
     this.api.getEmailStatusesFilterValues().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (res.statuses?.length) this.statusOptions = res.statuses.map((status) => ({ value: status, label: status }));
-        if (res.emailTypes?.length) this.emailTypeOptions = res.emailTypes.map((type) => ({ value: type, label: type }));
+        if (res.recipients?.length) {
+          this.recipientOptions = res.recipients.map((email) => ({ value: email, label: email }));
+        }
       },
       error: () => {}
     });
+  }
+
+  /** Backends that do not expose a recipient catalog still get a useful filter from loaded rows. */
+  private rememberRecipients(items: EmailStatus[]): void {
+    const known = new Set(this.recipientOptions.map((option) => option.value));
+    const added = items
+      .map((item) => item.toEmail)
+      .filter((email): email is string => Boolean(email) && !known.has(email));
+    if (added.length) {
+      this.recipientOptions = [...this.recipientOptions, ...added.map((email) => ({ value: email, label: email }))]
+        .sort((a, b) => a.label.localeCompare(b.label));
+    }
   }
 
   get displayPage(): number {
@@ -173,8 +187,8 @@ export class EmailStatusComponent implements OnDestroy {
     this.loadItems();
   }
 
-  onEmailTypesChange(values: string[]): void {
-    this.selectedEmailTypes = values;
+  onRecipientsChange(values: string[]): void {
+    this.selectedRecipients = values;
     this.page = 0;
     this.loadItems();
   }
@@ -216,7 +230,7 @@ export class EmailStatusComponent implements OnDestroy {
     this.totalPages = 0;
 
     const statusesParam = this.selectedStatuses.length ? this.selectedStatuses : undefined;
-    const emailTypesParam = this.selectedEmailTypes.length ? this.selectedEmailTypes : undefined;
+    const recipientsParam = this.selectedRecipients.length ? this.selectedRecipients : undefined;
 
     this.api.emailStatuses(
       this.page,
@@ -226,13 +240,14 @@ export class EmailStatusComponent implements OnDestroy {
       this.sortBy,
       this.sortDir,
       statusesParam,
-      emailTypesParam
+      recipientsParam
     ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.allItems = response.content ?? [];
         this.viewItems = [...this.allItems];
         this.totalElements = response.totalElements ?? this.allItems.length;
         this.totalPages = response.totalPages ?? 0;
+        this.rememberRecipients(this.allItems);
         // Rows can only be ticked while they are on screen.
         this.selection.retainOnly(this.viewItems.map((item) => item.id));
         this.loading = false;
