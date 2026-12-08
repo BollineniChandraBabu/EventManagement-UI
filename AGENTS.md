@@ -109,13 +109,13 @@ Repository notes for automated agents working on the EventManagement UI (Angular
 - Admin report exports (login locations, failed logins) go through `ExportService`: it starts a
   backend job, polls it, and downloads the finished CSV. After 30 seconds it stops polling, shows a
   notice, and the backend emails the report (`emailOnDelay: true`). The browser never builds the
-  CSV from page data. Expected backend contract: `POST /api/reports/export`,
-  `GET /api/reports/export/{jobId}`, `GET /api/reports/export/{jobId}/download`.
+  CSV from page data. The backend serves `POST /api/reports/export`,
+  `GET /api/reports/export/{jobId}` and `GET /api/reports/export/{jobId}/download`.
 - Email-status screens share one component. Every route scopes the generic `GET /api/emails/status`
   with an `emailTypes` query parameter; the old type-specific paths ignored status/recipient
   filters. Recipient filtering uses repeated `recipients` parameters. There is intentionally no
-  email-type filter in the UI: it fetched unrelated emails. `GET /api/email/filter-values` may
-  return `recipients`; until it does, the UI builds the recipient list from loaded rows.
+  email-type filter in the UI: it fetched unrelated emails. `GET /api/email/filter-values` returns
+  the recipient suggestions; if that call fails, the UI falls back to the recipients in loaded rows.
 
 ## Offline handling
 
